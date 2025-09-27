@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: magnalio-postgres
+    restart: unless-stopped
+    ports:
+      - "45432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Unknown201
+      POSTGRES_DB: maglinum
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

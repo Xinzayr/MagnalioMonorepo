@@ -1,0 +1,6 @@
+---
+const { message, show } = Astro.props as { message?: string; show?: boolean };
+---
+{show && (
+  <div class="toast" role="status" aria-live="polite">{message}</div>
+)}

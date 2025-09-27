@@ -1,0 +1,28 @@
+---
+const { title = 'Magnalio' } = Astro.props;
+import "../styles/globals.css";
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="container">
+        <a class="brand" href="/">Magnalio</a>
+        <div class="links">
+          <a href="/providers/">Providers</a>
+          <a href="/payments/">Payments</a>
+          <a href="/approvals/">Approvals</a>
+        </div>
+      </div>
+    </nav>
+    <main class="container">
+      <slot />
+    </main>
+  </body>
+</html>

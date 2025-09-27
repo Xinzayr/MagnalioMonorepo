@@ -1,0 +1,111 @@
+package virtuz.rush.magnalio.web;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import virtuz.rush.magnalio.domain.Provider;
+import virtuz.rush.magnalio.service.ProviderService;
+import virtuz.rush.magnalio.web.dto.PageResponseDTO;
+import virtuz.rush.magnalio.web.dto.ProviderDTO;
+import virtuz.rush.magnalio.web.exception.ErrorResponse;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/providers")
+@Slf4j
+@Tag(name = "Providers", description = "Gestión de proveedores - CRUD completo con cache y paginación")
+public class ProviderController {
+    private final ProviderService providerService;
+
+    public ProviderController(ProviderService providerService) {
+        this.providerService = providerService;
+    }
+
+    @Operation(
+        summary = "Listar todos los proveedores",
+        description = "Obtiene una lista completa de todos los proveedores (utiliza caché para optimización)"
+    )
+    @ApiResponse(
+        responseCode = "200", 
+        description = "Lista de proveedores obtenida exitosamente",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = Provider.class)
+        )
+    )
+    @GetMapping
+    public List<Provider> list() {
+        return providerService.findAll();
+    }
+
+    @PostMapping
+    public ResponseEntity<Provider> create(@Valid @RequestBody ProviderDTO dto) {
+        log.info("Creating new provider: {}", dto.getCompanyName());
+        
+        Provider p = new Provider();
+        p.setId(UUID.randomUUID());
+        p.setCompanyName(dto.getCompanyName());
+        p.setContactName(dto.getContactName());
+        p.setEmail(dto.getEmail());
+        p.setPhone(dto.getPhone());
+        p.setActive(true);
+        
+        Provider saved = providerService.save(p);
+        log.info("Provider created successfully with id: {}", saved.getId());
+        
+        return ResponseEntity.created(URI.create("/api/providers/" + saved.getId())).body(saved);
+    }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<Provider> updateStatus(@PathVariable UUID id, @RequestParam boolean active) {
+        log.info("Updating provider {} status to: {}", id, active);
+        
+        Provider updated = providerService.updateStatus(id, active);
+        return ResponseEntity.ok(updated);
+    }
+
+    @Operation(
+        summary = "Listar proveedores con paginación",
+        description = "Obtiene una lista paginada de proveedores con filtros de búsqueda y ordenamiento"
+    )
+    @ApiResponse(
+        responseCode = "200", 
+        description = "Página de proveedores obtenida exitosamente",
+        content = @Content(
+            mediaType = "application/json",
+            schema = @Schema(implementation = PageResponseDTO.class)
+        )
+    )
+    @GetMapping("/page")
+    public ResponseEntity<PageResponseDTO<Provider>> listPage(
+            @Parameter(description = "Texto de búsqueda (nombre de empresa o contacto)", example = "Acme Corp")
+            @RequestParam(defaultValue = "") String search,
+            @Parameter(description = "Número de página (0-based)", example = "0")
+            @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Tamaño de página", example = "10")
+            @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "Campo de ordenamiento", example = "companyName")
+            @RequestParam(defaultValue = "companyName") String sort,
+            @Parameter(description = "Dirección de ordenamiento", example = "ASC")
+            @RequestParam(defaultValue = "ASC") String dir) {
+        
+        log.info("Fetching providers page: {} size: {} search: '{}' sort: {} dir: {}", 
+                page, size, search, sort, dir);
+        
+        Page<Provider> providerPage = providerService.findBySearchPaginated(search, page, size, sort, dir);
+        return ResponseEntity.ok(PageResponseDTO.of(providerPage));
+    }
+}

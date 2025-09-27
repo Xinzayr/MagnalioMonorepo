@@ -1,0 +1,196 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { PaymentsAPI, ProvidersAPI } from "../../lib/api";
+import type { PageResponse, Payment, Provider } from "../../types/models";
+import StatusBadge from "../../components/StatusBadge.astro";
+import Toast from "../../components/Toast.astro";
+
+const url = new URL(Astro.request.url);
+const status = (url.searchParams.get('status') ?? '') as ''|'CREATED'|'PENDING_APPROVAL'|'APPROVED'|'REJECTED'|'PAID'|'CANCELLED';
+const providerId = url.searchParams.get('providerId') ?? '';
+const page = Number(url.searchParams.get('page') ?? '0');
+const size = Number(url.searchParams.get('size') ?? '10');
+const sort = (url.searchParams.get('sort') ?? 'createdAt') as 'createdAt'|'paidAt'|'amount'|'status';
+const dir = (url.searchParams.get('dir') ?? 'DESC') as 'ASC'|'DESC';
+
+let data: PageResponse<Payment> | null = null;
+let providers: Provider[] = [];
+let error: string | null = null;
+let providerMap: Map<string, string> = new Map();
+let rows: Array<Payment & { providerName: string } > = [];
+try {
+  const list = await PaymentsAPI.list(status || undefined);
+  providers = await ProvidersAPI.listAll();
+  providerMap = new Map(providers.map(p => [p.id, p.companyName]));
+  const filtered = list.filter(p => {
+    if (status && p.status !== status) return false;
+    if (providerId && p.providerId !== providerId) return false;
+    return true;
+  });
+  const sorted = filtered.sort((a, b) => {
+    const mul = dir === 'DESC' ? -1 : 1;
+    const map: any = {
+      createdAt: (x: Payment) => x.createdAt,
+      paidAt: (x: Payment) => x.paidAt || '',
+      amount: (x: Payment) => x.amount,
+      status: (x: Payment) => x.status,
+    };
+    const get = map[sort] || map.createdAt;
+    const va: any = get(a);
+    const vb: any = get(b);
+    if (va == null && vb == null) return 0;
+    if (va == null) return -1 * mul;
+    if (vb == null) return 1 * mul;
+    if (typeof va === 'number') return (va - vb) * mul;
+    return String(va).localeCompare(String(vb)) * mul;
+  });
+  const totalElements = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalElements / size));
+  const currentPage = Math.min(Math.max(0, page), totalPages - 1);
+  const start = currentPage * size;
+  const content = sorted.slice(start, start + size);
+  data = { content, totalElements, totalPages, number: currentPage, size } as PageResponse<Payment>;
+  rows = content.map(p => ({ ...p, providerName: providerMap.get(p.providerId) ?? p.providerId }));
+} catch (e: any) {
+  error = e?.message ?? 'Error cargando pagos';
+}
+
+function baseUrl(){
+  const q = new URLSearchParams();
+  if (status) q.set('status', status);
+  if (providerId) q.set('providerId', providerId);
+  q.set('sort', sort);
+  q.set('dir', dir);
+  return '/payments/?'+q.toString();
+}
+---
+<BaseLayout title="Payments">
+  <section class="vstack">
+    <div class="card">
+      <div class="toolbar">
+        <form method="get" class="hstack grow" style="gap:.5rem">
+          <select name="status">
+            <option value="" selected={status===''}>All</option>
+            <option value="CREATED" selected={status==='CREATED'}>CREATED</option>
+            <option value="PENDING_APPROVAL" selected={status==='PENDING_APPROVAL'}>PENDING_APPROVAL</option>
+            <option value="APPROVED" selected={status==='APPROVED'}>APPROVED</option>
+            <option value="REJECTED" selected={status==='REJECTED'}>REJECTED</option>
+            <option value="PAID" selected={status==='PAID'}>PAID</option>
+            <option value="CANCELLED" selected={status==='CANCELLED'}>CANCELLED</option>
+          </select>
+          <select name="providerId">
+            <option value="" selected={providerId===''}>Todos los proveedores</option>
+            {providers.map(p => (
+              <option value={p.id} selected={providerId===p.id}>{p.companyName}</option>
+            ))}
+          </select>
+          <select name="size">
+            <option value="10" selected={size===10}>10</option>
+            <option value="20" selected={size===20}>20</option>
+            <option value="50" selected={size===50}>50</option>
+          </select>
+          <select name="sort">
+            <option value="createdAt" selected={sort==='createdAt'}>Created</option>
+            <option value="paidAt" selected={sort==='paidAt'}>Paid</option>
+            <option value="amount" selected={sort==='amount'}>Amount</option>
+            <option value="status" selected={sort==='status'}>Status</option>
+          </select>
+          <select name="dir">
+            <option value="ASC" selected={dir==='ASC'}>Asc</option>
+            <option value="DESC" selected={dir==='DESC'}>Desc</option>
+          </select>
+          <button class="primary" type="submit">Aplicar</button>
+        </form>
+        <details>
+          <summary class="input">Nuevo pago</summary>
+          <form class="vstack" style="margin-top:.75rem" method="post" action="/api/payments/create" enctype="application/x-www-form-urlencoded">
+            <fieldset class="vstack">
+              <label>Proveedor</label>
+              <select name="providerId" required>
+                {providers.map(p => (
+                  <option value={p.id}>{p.companyName}</option>
+                ))}
+              </select>
+            </fieldset>
+            <fieldset class="vstack">
+              <label>Monto</label>
+              <input class="input" name="amount" type="number" step="0.01" min="0.01" required />
+            </fieldset>
+            <fieldset class="vstack">
+              <label>Descripción</label>
+              <input class="input" name="description" required />
+            </fieldset>
+            <button class="primary" type="submit">Crear</button>
+          </form>
+        </details>
+      </div>
+
+      {error && (<div class="error">{error}</div>)}
+      {data && (
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Proveedor</th>
+              <th>Descripción</th>
+              <th>Monto</th>
+              <th>Status</th>
+              <th>Creado</th>
+              <th>Pagado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.content.length === 0 && (
+              <tr><td colspan="7" class="helper">Sin resultados</td></tr>
+            )}
+            {rows.map(pay => (
+              <tr>
+                <td>{pay.providerName}</td>
+                <td>{pay.description}</td>
+                <td>{'$' + pay.amount.toFixed(2)}</td>
+                <td><StatusBadge status={pay.status} /></td>
+                <td>{new Date(pay.createdAt).toLocaleString()}</td>
+                <td>{pay.paidAt ? new Date(pay.paidAt).toLocaleString() : '-'}</td>
+                <td class="row-actions">
+                  {(pay.status === 'CREATED' || pay.status === 'REJECTED') && (
+                    <form method="post" action="/api/payments/submit-approval" enctype="application/x-www-form-urlencoded">
+                      <input type="hidden" name="id" value={pay.id} />
+                      <button class="info" type="submit">Enviar a aprobación</button>
+                    </form>
+                  )}
+                  {pay.status === 'APPROVED' && (
+                    <form method="post" action="/api/payments/pay" enctype="application/x-www-form-urlencoded">
+                      <input type="hidden" name="id" value={pay.id} />
+                      <button class="primary" type="submit">Pagar</button>
+                    </form>
+                  )}
+                  {pay.status === 'CREATED' && (
+                    <form method="post" action="/api/payments/cancel" enctype="application/x-www-form-urlencoded">
+                      <input type="hidden" name="id" value={pay.id} />
+                      <button class="danger" type="submit">Cancelar</button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {data && (
+        <div>
+          <hr />
+          <div>
+            <a class="input" href={`${baseUrl()}&page=0&size=${size}`}>Primera</a>
+            <a class="input" href={`${baseUrl()}&page=${Math.max(0, page-1)}&size=${size}`}>Anterior</a>
+            <span class="helper">Página {page+1} de {data.totalPages}</span>
+            <a class="input" href={`${baseUrl()}&page=${Math.min(data.totalPages-1, page+1)}&size=${size}`}>Siguiente</a>
+            <a class="input" href={`${baseUrl()}&page=${data.totalPages-1}&size=${size}`}>Última</a>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <Toast show={!!Astro.url.searchParams.get('toast')} message={Astro.url.searchParams.get('toast') ?? ''} />
+</BaseLayout>

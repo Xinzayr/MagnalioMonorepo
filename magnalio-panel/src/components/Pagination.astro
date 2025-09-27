@@ -1,0 +1,15 @@
+---
+const { page, size, total, baseUrl } = Astro.props as { page: number; size: number; total: number; baseUrl: string };
+const totalPages = Math.max(1, Math.ceil(total / size));
+function link(p: number) {
+  const url = new URL(baseUrl, 'http://x');
+  url.searchParams.set('page', String(p));
+  url.searchParams.set('size', String(size));
+  return url.pathname + url.search;
+}
+---
+<div class="hstack" style="justify-content:center; gap:.5rem; margin-top: .75rem">
+  <a class="input" href={link(Math.max(0, page-1))}>Prev</a>
+  <span class="helper">Página {page+1} de {totalPages}</span>
+  <a class="input" href={link(Math.min(totalPages-1, page+1))}>Next</a>
+</div>

@@ -1,0 +1,16 @@
+---
+const { status } = Astro.props as { status: 'CREATED'|'PENDING_APPROVAL'|'APPROVED'|'REJECTED'|'PAID'|'CANCELLED' };
+const cls = (() => {
+  switch (status) {
+    case 'PAID': return 'ok';
+    case 'APPROVED': return 'ok';
+    case 'PENDING_APPROVAL': return 'info';
+    case 'REJECTED': return 'danger';
+    case 'CANCELLED': return 'neutral';
+    default: return 'warn';
+  }
+})();
+---
+<span class={"badge " + cls}>
+  {status}
+</span>

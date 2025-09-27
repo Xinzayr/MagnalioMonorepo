@@ -1,0 +1,176 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { ProvidersAPI } from "../../lib/api";
+import type { PageResponse, Provider } from "../../types/models";
+import Toast from "../../components/Toast.astro";
+
+const url = new URL(Astro.request.url);
+const search = url.searchParams.get('search') ?? '';
+const page = Number(url.searchParams.get('page') ?? '0');
+const size = Number(url.searchParams.get('size') ?? '10');
+const sort = url.searchParams.get('sort') ?? 'companyName';
+const dir = (url.searchParams.get('dir') ?? 'ASC') as 'ASC'|'DESC';
+
+let data: PageResponse<Provider> | null = null;
+let error: string | null = null;
+try {
+  const all = await ProvidersAPI.listAll();
+  const filtered = all.filter(p => {
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return (
+      p.companyName?.toLowerCase().includes(q) ||
+      p.contactName?.toLowerCase().includes(q) ||
+      p.email?.toLowerCase().includes(q) ||
+      p.phone?.toLowerCase().includes(q)
+    );
+  });
+  const sorted = filtered.sort((a, b) => {
+    const mul = dir === 'DESC' ? -1 : 1;
+    const va: any = (a as any)[sort];
+    const vb: any = (b as any)[sort];
+    if (va == null && vb == null) return 0;
+    if (va == null) return -1 * mul;
+    if (vb == null) return 1 * mul;
+    if (typeof va === 'boolean') return (Number(va) - Number(vb)) * mul;
+    return String(va).localeCompare(String(vb)) * mul;
+  });
+  const totalElements = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(totalElements / size));
+  const currentPage = Math.min(Math.max(0, page), totalPages - 1);
+  const start = currentPage * size;
+  const content = sorted.slice(start, start + size);
+  data = { content, totalElements, totalPages, number: currentPage, size } as PageResponse<Provider>;
+} catch (e: any) {
+  error = e?.message ?? 'Error cargando proveedores';
+}
+
+const baseUrl = `/providers/?search=${encodeURIComponent(search)}&sort=${sort}&dir=${dir}`;
+---
+<BaseLayout title="Providers">
+  <section class="vstack">
+    <div class="card">
+      <div class="toolbar">
+        <form method="get" class="hstack grow" style="gap:.5rem">
+          <input class="input grow" type="search" name="search" value={search} placeholder="Buscar proveedor..." />
+          <select name="size">
+            <option value="10" selected={size===10}>10</option>
+            <option value="20" selected={size===20}>20</option>
+            <option value="50" selected={size===50}>50</option>
+          </select>
+          <select name="sort">
+            <option value="companyName" selected={sort==='companyName'}>Company</option>
+            <option value="contactName" selected={sort==='contactName'}>Contact</option>
+            <option value="email" selected={sort==='email'}>Email</option>
+            <option value="active" selected={sort==='active'}>Active</option>
+          </select>
+          <select name="dir">
+            <option value="ASC" selected={dir==='ASC'}>Asc</option>
+            <option value="DESC" selected={dir==='DESC'}>Desc</option>
+          </select>
+          <button class="primary" type="submit">Aplicar</button>
+        </form>
+        <details>
+          <summary class="input">Nuevo proveedor</summary>
+          <form id="create-provider-form" class="vstack" style="margin-top:.75rem" method="post" action="/api/providers/create" enctype="application/x-www-form-urlencoded">
+            <fieldset class="vstack">
+              <label>Company Name</label>
+              <input class="input" name="companyName" required />
+            </fieldset>
+            <fieldset class="vstack">
+              <label>Contact Name</label>
+              <input class="input" name="contactName" required />
+            </fieldset>
+            <fieldset class="vstack">
+              <label>Email</label>
+              <input class="input" type="email" name="email" />
+            </fieldset>
+            <fieldset class="vstack">
+              <label>Phone</label>
+              <input class="input" name="phone" />
+            </fieldset>
+            <button class="primary" type="submit">Crear</button>
+          </form>
+        </details>
+      </div>
+      {error && (<div class="error">{error}</div>)}
+      {data && (
+        <>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Contact</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Active</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.content.length === 0 && (
+              <tr>
+                <td colspan="6" class="helper">Sin resultados</td>
+              </tr>
+            )}
+            {data.content.map(p => (
+              <tr>
+                <td>{p.companyName}</td>
+                <td>{p.contactName}</td>
+                <td>{p.email}</td>
+                <td>{p.phone}</td>
+                <td>
+                  <form method="post" action="/api/providers/toggle" enctype="application/x-www-form-urlencoded">
+                    <input type="hidden" name="id" value={p.id} />
+                    <input type="hidden" name="active" value={(!p.active).toString()} />
+                    <input type="checkbox" class="switch" checked={p.active} onchange="this.form.submit()" />
+                  </form>
+                </td>
+                <td class="row-actions">
+                  <details>
+                    <summary class="input">Editar</summary>
+                    <form class="vstack" style="margin-top:.75rem" method="post" action="/api/providers/update" enctype="application/x-www-form-urlencoded">
+                      <input type="hidden" name="id" value={p.id} />
+                      <fieldset class="vstack"><label>Company Name</label><input class="input" name="companyName" value={p.companyName} required /></fieldset>
+                      <fieldset class="vstack"><label>Contact Name</label><input class="input" name="contactName" value={p.contactName} required /></fieldset>
+                      <fieldset class="vstack"><label>Email</label><input class="input" type="email" name="email" value={p.email} /></fieldset>
+                      <fieldset class="vstack"><label>Phone</label><input class="input" name="phone" value={p.phone} /></fieldset>
+                      <button class="primary" type="submit">Guardar</button>
+                    </form>
+                  </details>
+                  <form method="post" action="/api/providers/delete" enctype="application/x-www-form-urlencoded" onsubmit="return confirm('¿Eliminar?')">
+                    <input type="hidden" name="id" value={p.id} />
+                    <button class="danger" type="submit">Eliminar</button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <astro-slot>
+          <div>
+            <component is="astro-fragment">
+              <!-- filler -->
+            </component>
+          </div>
+        </astro-slot>
+        </>
+      )}
+      {data && (
+        <div>
+          <hr />
+          <div>
+            <a class="input" href={`${baseUrl}&page=0&size=${size}`}>Primera</a>
+            <a class="input" href={`${baseUrl}&page=${Math.max(0, page-1)}&size=${size}`}>Anterior</a>
+            <span class="helper">Página {page+1} de {data.totalPages}</span>
+            <a class="input" href={`${baseUrl}&page=${Math.min(data.totalPages-1, page+1)}&size=${size}`}>Siguiente</a>
+            <a class="input" href={`${baseUrl}&page=${data.totalPages-1}&size=${size}`}>Última</a>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <Toast show={!!Astro.url.searchParams.get('toast')} message={Astro.url.searchParams.get('toast') ?? ''} />
+</BaseLayout>
+ 

@@ -1,0 +1,58 @@
+{
+  "start_time": "2025-09-09T18:30:27.694128",
+  "end_time": "2025-09-09T18:31:25.753194",
+  "num_requests": 683,
+  "num_failures": 0,
+  "entries": {
+    "POST /api/providers POST": {
+      "request_count": 10,
+      "failures": 0,
+      "avg_response_time_ms": 368.8027600008354,
+      "min_response_time_ms": 8.05170000239741,
+      "max_response_time_ms": 1409.2336999965482,
+      "median_response_time_ms": 13,
+      "rps": 0.0,
+      "avg_content_length": 171.2
+    },
+    "POST /api/payments POST": {
+      "request_count": 224,
+      "failures": 0,
+      "avg_response_time_ms": 6.540921428527976,
+      "min_response_time_ms": 3.8681000005453825,
+      "max_response_time_ms": 140.56100000016158,
+      "median_response_time_ms": 6,
+      "rps": 3.9,
+      "avg_content_length": 231.70982142857142
+    },
+    "POST /api/payments/:id/pay POST": {
+      "request_count": 224,
+      "failures": 0,
+      "avg_response_time_ms": 5.796451785857114,
+      "min_response_time_ms": 3.1674999991082586,
+      "max_response_time_ms": 108.58330000337446,
+      "median_response_time_ms": 5,
+      "rps": 3.9,
+      "avg_content_length": 258.73214285714283
+    },
+    "GET /api/providers GET": {
+      "request_count": 133,
+      "failures": 0,
+      "avg_response_time_ms": 19.330115789007937,
+      "min_response_time_ms": 3.290499997092411,
+      "max_response_time_ms": 636.9252000004053,
+      "median_response_time_ms": 5,
+      "rps": 2.1,
+      "avg_content_length": 1697.1127819548872
+    },
+    "GET /api/payments GET": {
+      "request_count": 92,
+      "failures": 0,
+      "avg_response_time_ms": 6.812015216896923,
+      "min_response_time_ms": 4.049099996336736,
+      "max_response_time_ms": 19.618599995737895,
+      "median_response_time_ms": 6,
+      "rps": 1.8,
+      "avg_content_length": 29818.532608695652
+    }
+  }
+}
