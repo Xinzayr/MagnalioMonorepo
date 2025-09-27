@@ -5,6 +5,7 @@ export async function POST(ctx: APIContext) {
   const BASE = import.meta.env.BACKEND_API_URL ?? 'http://localhost:8080';
   const ct = ctx.request.headers.get('content-type') || '';
   let id = '';
+
   if (ct.includes('application/json')) {
     const json = await ctx.request.json().catch(() => ({}));
     id = String(json.id ?? '');
@@ -14,10 +15,39 @@ export async function POST(ctx: APIContext) {
   } else {
     return new Response('Unsupported Content-Type', { status: 415 });
   }
-  const res = await fetch(`${BASE}/api/providers/${id}`, { method:'DELETE' });
-  if (!res.ok) return new Response('Error eliminando', { status: 400 });
-  const referer = ctx.request.headers.get('referer') || '/providers/';
-  const next = new URL(referer);
-  next.searchParams.set('toast','Proveedor eliminado');
-  return ctx.redirect(next.toString());
+
+  // Validar que el ID no esté vacío
+  if (!id || id.trim() === '') {
+    console.error('DELETE request failed: ID is empty');
+    return new Response('ID requerido', { status: 400 });
+  }
+
+  console.log(`Attempting to delete provider with ID: ${id}`);
+
+  try {
+    const res = await fetch(`${BASE}/api/providers/${id}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+
+    console.log(`Backend response status: ${res.status}`);
+
+    if (!res.ok) {
+      const errorText = await res.text().catch(() => 'Error desconocido');
+      console.error(`Backend error: ${res.status} - ${errorText}`);
+      return new Response(`Error eliminando proveedor: ${res.status}`, { status: 400 });
+    }
+
+    console.log('Provider deleted successfully');
+    const referer = ctx.request.headers.get('referer') || '/providers/';
+    const next = new URL(referer);
+    next.searchParams.set('toast', 'Proveedor eliminado exitosamente');
+    return ctx.redirect(next.toString());
+
+  } catch (error) {
+    console.error('Network error during delete:', error);
+    return new Response('Error de conexión', { status: 500 });
+  }
 }

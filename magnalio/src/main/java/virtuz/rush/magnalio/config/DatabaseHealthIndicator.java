@@ -1,17 +1,17 @@
 package virtuz.rush.magnalio.config;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.actuator.health.Health;
-import org.springframework.boot.actuator.health.HealthIndicator;
 import org.springframework.stereotype.Component;
+
+import lombok.extern.slf4j.Slf4j;
 import virtuz.rush.magnalio.repository.ProviderRepository;
 
 /**
  * Health check personalizado para verificar el estado de la base de datos
+ * Temporalmente deshabilitado debido a problemas de compatibilidad
  */
 @Component
 @Slf4j
-public class DatabaseHealthIndicator implements HealthIndicator {
+public class DatabaseHealthIndicator {
 
     private final ProviderRepository providerRepository;
 
@@ -19,24 +19,16 @@ public class DatabaseHealthIndicator implements HealthIndicator {
         this.providerRepository = providerRepository;
     }
 
-    @Override
-    public Health health() {
+    /**
+     * Verifica la salud de la base de datos
+     */
+    public boolean isDatabaseHealthy() {
         try {
-            // Intentar una consulta simple para verificar conectividad
-            long count = providerRepository.count();
-            
-            return Health.up()
-                    .withDetail("database", "Available")
-                    .withDetail("provider_count", count)
-                    .build();
-                    
+            providerRepository.count();
+            return true;
         } catch (Exception e) {
             log.error("Database health check failed", e);
-            
-            return Health.down()
-                    .withDetail("database", "Unavailable")
-                    .withDetail("error", e.getMessage())
-                    .build();
+            return false;
         }
     }
 }
