@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import ProvidersClientEnhancer from "../../components/ProvidersClientEnhancer.astro";
 import { ProvidersAPI } from "../../lib/api";
 import type { PageResponse, Provider } from "../../types/models";
 import Toast from "../../components/Toast.astro";
@@ -172,5 +173,6 @@ const baseUrl = `/providers/?search=${encodeURIComponent(search)}&sort=${sort}&d
   </section>
 
   <Toast show={!!Astro.url.searchParams.get('toast')} message={Astro.url.searchParams.get('toast') ?? ''} />
+  <ProvidersClientEnhancer />
 </BaseLayout>
- 
+

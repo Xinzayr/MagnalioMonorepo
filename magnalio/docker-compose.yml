@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16
+    image: docker.io/library/postgres:16
     container_name: magnalio-postgres
     restart: unless-stopped
     ports:
@@ -10,6 +10,76 @@ services:
       POSTGRES_PASSWORD: Unknown201
       POSTGRES_DB: maglinum
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data:Z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  eureka:
+    build:
+      context: ./eureka-server
+    image: magnalio-eureka:latest
+    container_name: magnalio-eureka
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8761/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+    image: magnalio-app:latest
+    container_name: magnalio-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: local-pg
+      EUREKA_SERVER_URL: http://eureka:8761/eureka
+      # Ahora apuntamos al stub de approvals expuesto por el panel
+      APPROVALS_BASE_URL: http://panel:4321
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/maglinum
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: Unknown201
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  panel:
+    build:
+      context: ../magnalio-panel
+    image: magnalio-panel:latest
+    container_name: magnalio-panel
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PUBLIC_API_BASE_URL: http://localhost:8080
+      INTERNAL_API_BASE_URL: http://app:8080
+    ports:
+      - "4321:4321"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4321/ > /dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
 volumes:
   pgdata:

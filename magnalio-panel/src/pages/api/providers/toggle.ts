@@ -1,8 +1,10 @@
 import type { APIContext } from 'astro';
 export const prerender = false;
 
+const BASE = 'http://app:8080';
+
 export async function POST(ctx: APIContext) {
-  const BASE = import.meta.env.BACKEND_API_URL ?? 'http://localhost:8080';
+  console.debug('[toggle provider] BASE=', BASE);
   const ct = ctx.request.headers.get('content-type') || '';
   let id = '';
   let active = false;
@@ -17,7 +19,7 @@ export async function POST(ctx: APIContext) {
   } else {
     return new Response('Unsupported Content-Type', { status: 415 });
   }
-  const res = await fetch(`${BASE}/api/providers/${id}/status?active=${active}`, { method:'PUT' });
+  const res = await fetch(`${BASE}/api/providers/${id}/status?active=${active}`, { method:'PUT' }).catch(e => { console.error('[toggle provider] network error', e); throw e; });
   if (!res.ok) return new Response('Error estado', { status: 400 });
   const referer = ctx.request.headers.get('referer') || '/providers/';
   const next = new URL(referer);

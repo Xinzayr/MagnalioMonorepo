@@ -1,0 +1,41 @@
+---
+// Script para interceptar creación de proveedor en el cliente y refrescar tabla sin depender solo del SSR.
+// Si falla el fetch interno del panel, esta ruta impactará directamente al backend público.
+const publicApi = 'http://localhost:8080';
+---
+<script>
+  (function(){
+  const form = document.getElementById('create-provider-form');
+    if(!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+  const fd = new FormData(form as HTMLFormElement);
+      const payload = {
+        companyName: fd.get('companyName'),
+        contactName: fd.get('contactName'),
+        email: fd.get('email') || undefined,
+        phone: fd.get('phone') || undefined
+      };
+      const btn = form.querySelector('button[type="submit"]');
+      const original = btn?.textContent;
+      if(btn) btn.textContent = 'Creando...';
+      try {
+        const res = await fetch(publicApi + '/api/providers', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','Accept':'application/json'},
+          body: JSON.stringify(payload)
+        });
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        // Limpia el formulario
+  (form as HTMLFormElement).reset();
+        // Refresca la página para que SSR recalcule (alternativa: fetch y reinyectar DOM)
+        window.location.href = '/providers/?toast=Proveedor%20creado';
+      } catch(err){
+        console.error('[client create provider] error', err);
+        window.location.href = '/providers/?toast=Error%20creando%20proveedor';
+      } finally {
+        if(btn) btn.textContent = original || 'Crear';
+      }
+    });
+  })();
+</script>

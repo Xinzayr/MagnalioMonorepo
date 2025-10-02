@@ -1,8 +1,11 @@
 import type { APIContext } from 'astro';
 export const prerender = false;
 
+const BASE = 'http://app:8080';
+
 export async function POST(ctx: APIContext) {
-  const BASE = import.meta.env.BACKEND_API_URL ?? 'http://localhost:8080';
+  // Debug base
+  console.debug('[create provider] BASE=', BASE);
   const ct = (ctx.request.headers.get('content-type') || '').toLowerCase();
   let body: { companyName: string; contactName: string; email?: string; phone?: string } = { companyName: '', contactName: '' };
   if (ct.includes('application/json')) {
@@ -54,7 +57,10 @@ export async function POST(ctx: APIContext) {
     return ctx.redirect(next.toString());
   }
   try {
-    const res = await fetch(`${BASE}/api/providers`, { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body: JSON.stringify(body)});
+    const res = await fetch(`${BASE}/api/providers`, { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body: JSON.stringify(body)}).catch(e => {
+      console.error('[create provider] network error', e);
+      throw e;
+    });
     if (!res.ok) {
       let detailText = '';
       try { detailText = await res.text(); } catch {}
@@ -64,6 +70,7 @@ export async function POST(ctx: APIContext) {
       return ctx.redirect(next.toString());
     }
   } catch (err: any) {
+    console.error('[create provider] catch error', err);
     const next = new URL('/providers/', ctx.url);
     next.searchParams.set('toast', 'No se pudo conectar con el backend');
     return ctx.redirect(next.toString());

@@ -1,8 +1,13 @@
+// @ts-ignore Astro runtime provee tipos, suprimir advertencia en análisis aislado
 import type { APIContext } from 'astro';
 export const prerender = false;
 
 export async function POST(ctx: APIContext) {
-  const BASE = import.meta.env.BACKEND_API_URL ?? 'http://localhost:8080';
+  // @ts-ignore process está disponible en runtime Node del adapter
+  const BASE = (typeof process !== 'undefined' && (process.env.INTERNAL_API_BASE_URL || process.env.BACKEND_API_URL)) || 'http://app:8080';
+  // Log sólo en entorno SSR (no navegador) para diagnosticar
+  // eslint-disable-next-line no-console
+  console.debug('[payments-api][create] BASE=', BASE);
   const ct = (ctx.request.headers.get('content-type') || '').toLowerCase();
   let body: { providerId: string; amount: number; description: string } = { providerId: '', amount: 0, description: '' };
   try {
@@ -46,11 +51,15 @@ export async function POST(ctx: APIContext) {
     if (!res.ok) {
       let detailText = '';
       try { detailText = await res.text(); } catch {}
+      // eslint-disable-next-line no-console
+      console.error('[payments-api][create] backend error status=', res.status, 'detail=', detailText);
       const next = new URL('/payments/', ctx.url);
       next.searchParams.set('toast', detailText || 'Error creando pago');
       return ctx.redirect(next.toString());
     }
   } catch {
+    // eslint-disable-next-line no-console
+    console.error('[payments-api][create] network error al conectar con backend');
     const next = new URL('/payments/', ctx.url);
     next.searchParams.set('toast', 'No se pudo conectar con el backend');
     return ctx.redirect(next.toString());

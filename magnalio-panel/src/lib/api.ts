@@ -1,6 +1,30 @@
-import type { PageResponse, Payment, Provider, PaymentStatus } from "../types/models";
+import type { PageResponse, Payment, PaymentStatus, Provider } from "../types/models";
 
-const BASE = import.meta.env.PUBLIC_API_BASE_URL ?? import.meta.env.BACKEND_API_URL ?? 'http://localhost:8080';
+// Soporte dual: PUBLIC_API_BASE_URL (visible al navegador) e INTERNAL_API_BASE_URL (uso SSR dentro del contenedor)
+// Prioridades:
+//  - En navegador: window.__PUBLIC_API_BASE_URL || import.meta.env.PUBLIC_API_BASE_URL || fallback localhost
+//  - En SSR: process.env.INTERNAL_API_BASE_URL || import.meta.env.INTERNAL_API_BASE_URL || process.env.PUBLIC_API_BASE_URL || import.meta.env.PUBLIC_API_BASE_URL || BACKEND_API_URL || localhost
+// Permitimos inyección opcional de variable global si se desea en un script.
+// @ts-ignore
+const isBrowser = typeof window !== 'undefined';
+// @ts-ignore
+const globalPublic = isBrowser ? (window.__PUBLIC_API_BASE_URL || undefined) : undefined;
+// @ts-ignore
+const runtimePublic = !isBrowser && typeof process !== 'undefined' ? process.env.PUBLIC_API_BASE_URL : undefined;
+// @ts-ignore
+const runtimeInternal = !isBrowser && typeof process !== 'undefined' ? (process.env.INTERNAL_API_BASE_URL || process.env.BACKEND_API_URL) : undefined;
+// Build-time vars
+const buildPublic = (import.meta as any).env?.PUBLIC_API_BASE_URL;
+const buildInternal = (import.meta as any).env?.INTERNAL_API_BASE_URL;
+const buildLegacy = (import.meta as any).env?.BACKEND_API_URL;
+
+const BASE = isBrowser
+  ? (globalPublic || buildPublic || 'http://localhost:8080')
+  : (runtimeInternal || buildInternal || runtimePublic || buildPublic || buildLegacy || 'http://localhost:8080');
+
+// Exponer para debug (no afecta producción)
+// @ts-ignore
+if (!isBrowser) { console.debug('[api.ts] BASE seleccionado:', BASE); }
 
 async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
