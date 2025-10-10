@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 
-    @Value("${cors.allowed-origins:http://localhost:4321}")
+    @Value("${cors.allowed-origins:http://localhost:4321,http://127.0.0.1:4321}")
     private String allowedOrigins;
 
     @Override

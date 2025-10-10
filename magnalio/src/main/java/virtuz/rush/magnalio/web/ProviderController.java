@@ -16,12 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import virtuz.rush.magnalio.domain.Provider;
@@ -81,6 +75,22 @@ public class ProviderController {
 
         Provider updated = providerService.updateStatus(id, active);
         return ResponseEntity.ok(updated);
+    }
+
+    @Operation(summary = "Actualizar proveedor", description = "Actualiza los datos básicos de un proveedor")
+    @ApiResponse(responseCode = "200", description = "Proveedor actualizado exitosamente", content = @Content(mediaType = "application/json", schema = @Schema(implementation = Provider.class)))
+    @PutMapping("/{id}")
+    public ResponseEntity<Provider> update(@PathVariable UUID id, @Valid @RequestBody ProviderDTO dto) {
+        log.info("Updating provider {}", id);
+
+        Provider p = providerService.findById(id);
+        p.setCompanyName(dto.getCompanyName());
+        p.setContactName(dto.getContactName());
+        p.setEmail(dto.getEmail());
+        p.setPhone(dto.getPhone());
+
+        Provider saved = providerService.save(p);
+        return ResponseEntity.ok(saved);
     }
 
     @Operation(

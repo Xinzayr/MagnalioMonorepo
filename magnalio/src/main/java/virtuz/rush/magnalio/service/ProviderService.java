@@ -57,7 +57,10 @@ public class ProviderService {
                 .orElseThrow(() -> new BusinessValidationException("Proveedor no encontrado"));
     }
 
-    @CacheEvict(value = {"providers", "activeProviders"}, allEntries = true)
+    @Caching(evict = {
+            @CacheEvict(value = { "providers", "activeProviders" }, allEntries = true),
+            @CacheEvict(value = "provider", key = "#provider.id")
+    })
     public Provider save(Provider provider) {
         Timer.Sample timer = metricsService.startProviderCreationTimer();
         log.debug("Saving provider: {}", provider.getCompanyName());

@@ -4,16 +4,11 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 
 WORKDIR /workspace
 
-# Copiamos pom y descargamos dependencias primero (capa caché)
-COPY pom.xml .
-# Nota: se elimina cache mount BuildKit para compatibilidad con docker-compose externo
-RUN mvn -q -B dependency:go-offline || (echo "Fallo descargando dependencias" && exit 1)
+# Copiamos todo el proyecto (evita inconsistencias con go-offline)
+COPY . .
 
-# Copiamos el código fuente
-COPY src ./src
-
-# Compilamos (skip tests para rapidez en build container)
-RUN mvn -q -B clean package -DskipTests || (echo "Fallo build Maven" && exit 1)
+# Compilamos (skip tests) y forzamos actualización de dependencias
+RUN mvn -q -B -U clean package -DskipTests || (echo "Fallo build Maven" && exit 1)
 
 # Etapa runtime (JRE slim)
 FROM eclipse-temurin:21-jre

@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: magnalio-postgres
+    restart: unless-stopped
+    ports:
+      - "45432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: Unknown201
+      POSTGRES_DB: maglinum
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  eureka:
+    build:
+      context: ./eureka-server
+      network: host
+    image: magnalio-eureka:latest
+    container_name: magnalio-eureka
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8761/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  app:
+    build:
+      context: .
+      network: host
+    image: magnalio-app:latest
+    container_name: magnalio-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: local-pg
+      EUREKA_SERVER_URL: http://eureka:8761/eureka
+      APPROVALS_BASE_URL: http://localhost:8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/maglinum
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: Unknown201
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  pgdata:

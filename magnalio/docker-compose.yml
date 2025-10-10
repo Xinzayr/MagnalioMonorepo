@@ -20,6 +20,7 @@ services:
   eureka:
     build:
       context: ./eureka-server
+      network: host
     image: magnalio-eureka:latest
     container_name: magnalio-eureka
     restart: unless-stopped
@@ -30,12 +31,14 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8761/actuator/health || exit 1"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 5
+      start_period: 60s
 
   app:
     build:
       context: .
+      network: host
     image: magnalio-app:latest
     container_name: magnalio-app
     restart: unless-stopped
@@ -57,13 +60,16 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 5
-      start_period: 40s
+      start_period: 60s
 
   panel:
     build:
       context: ../magnalio-panel
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+      network: host
     image: magnalio-panel:latest
     container_name: magnalio-panel
     restart: unless-stopped
@@ -73,13 +79,15 @@ services:
     environment:
       PUBLIC_API_BASE_URL: http://localhost:8080
       INTERNAL_API_BASE_URL: http://app:8080
+      NODE_ENV: production
     ports:
       - "4321:4321"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:4321/ > /dev/null 2>&1 || exit 1"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 5
+      start_period: 60s
 
 volumes:
   pgdata:
